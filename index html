@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi CPU Scheduling - Sistem Operasi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: JetBrains Mono & IBM Plex Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['IBM Plex Sans', 'Tahoma', 'Arial', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Consolas', 'monospace'],
+                    },
+                    colors: {
+                        terminal: {
+                            bg: '#1c1d1f',
+                            panel: '#26272a',
+                            header: '#323438',
+                            border: '#45474d',
+                            muted: '#a3a6ad',
+                            text: '#eceef0'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Classic Scrollbar Dark */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-left: 1px solid #cbd5e1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border: 1px solid #6b7280;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+
+        /* Animasi Bar Grafik */
+        .bar-animate {
+            transition: width 0.5s ease-out, background-color 0.2s ease;
+        }
+
+        /* Tooltip kustom pada Gantt Chart */
+        .gantt-block:hover .gantt-tooltip {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* Classic flat-bevel panel feel */
+        .classic-panel {
+            background-color: #ffffff;
+            border: 1px solid #9ca3af;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+        }
+
+        .classic-btn {
+            border: 1px solid #6b7280;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        .classic-btn:active {
+            transform: translateY(1px);
+        }
+    </style>
+</head>
+<body class="bg-[#f1f5f9] text-[#111827] antialiased selection:bg-zinc-600/20 selection:text-black">
+
+    <!-- Navbar / Header -->
+    <header class="bg-white border-b-2 border-[#cbd5e1] sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 bg-indigo-50 border border-indigo-400 flex items-center justify-center text-indigo-700 shrink-0" title="OS CPU Scheduler">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square">
+                        <rect x="3" y="3" width="18" height="18" stroke="#6366f1" stroke-width="1.5"/>
+                        <rect x="6" y="6" width="5" height="3" fill="currentColor" stroke="none"/>
+                        <rect x="13" y="6" width="5" height="3" fill="#10b981" stroke="none"/>
+                        <rect x="6" y="11" width="8" height="3" fill="#0ea5e9" stroke="none"/>
+                        <rect x="6" y="16" width="4" height="2" fill="currentColor" stroke="none"/>
+                        <rect x="12" y="16" width="6" height="2" fill="#f43f5e" stroke="none"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-mono font-bold text-base sm:text-lg text-[#111827] tracking-tight leading-none uppercase">OS_CPU_SCHEDULER // v1.0</h1>
+                    <p class="text-[11px] font-mono text-[#4b5563] mt-0.5">Simulator & Analisis Perbandingan Algoritma</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 sm:gap-3">
+                <span class="hidden md:inline-flex items-center gap-2 px-2.5 py-1 text-xs font-mono bg-sky-50 text-sky-800 border border-sky-300">
+                    <span class="w-2 h-2 bg-emerald-500"></span>
+                    PREEMPTIVE vs NON-PREEMPTIVE
+                </span>
+                <button onclick="resetToDefault()" class="classic-btn px-3 py-1.5 text-xs font-mono font-semibold text-[#111827] hover:text-indigo-700 bg-slate-100 hover:bg-[#cbd5e1]/60 transition-colors flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>RESET</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notifikasi Toast (Pengganti alert) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- BAGIAN 1: INPUT DATA -->
+        <section class="classic-panel">
+            <div class="p-4 sm:p-5 border-b border-[#cbd5e1] bg-[#e2e8f0] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 text-[11px] font-mono font-bold bg-indigo-600 text-white uppercase">TAHAP 01</span>
+                        <h2 class="text-base sm:text-lg font-bold text-[#111827] uppercase tracking-wide">Konfigurasi & Input Data Proses</h2>
+                    </div>
+                    <p class="text-xs text-[#4b5563] mt-1 font-mono">Atur jumlah proses, waktu kedatangan (AT), lama eksekusi (BT), dan prioritas.</p>
+                </div>
+
+                <!-- Kontrol Jumlah Proses & Quantum -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <!-- Jumlah Data / Proses -->
+                    <div class="flex items-center bg-[#f1f5f9] border border-[#cbd5e1] p-1">
+                        <span class="text-xs font-mono font-semibold text-[#4b5563] px-2">JUMLAH:</span>
+                        <button onclick="changeProcessCount(-1)" class="classic-btn w-7 h-7 bg-[#e2e8f0] hover:bg-[#cbd5e1]/60 text-[#111827] font-bold flex items-center justify-center transition-colors cursor-pointer" title="Kurangi Proses">
+                            <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <input type="number" id="process-count-input" value="5" min="1" max="15" onchange="setProcessCount(this.value)" class="w-11 bg-transparent text-center font-mono font-bold text-[#111827] text-sm focus:outline-none">
+                        <button onclick="changeProcessCount(1)" class="classic-btn w-7 h-7 bg-[#e2e8f0] hover:bg-[#cbd5e1]/60 text-[#111827] font-bold flex items-center justify-center transition-colors cursor-pointer" title="Tambah Proses">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Time Quantum untuk Round Robin -->
+                    <div class="flex items-center bg-[#f1f5f9] border border-[#cbd5e1] px-2.5 py-1">
+                        <label for="time-quantum" class="text-xs font-mono font-semibold text-[#4b5563] mr-2 flex items-center gap-1">
+                            <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-600"></i>
+                            QUANTUM (RR):
+                        </label>
+                        <input type="number" id="time-quantum" value="5" min="1" max="50" class="w-12 font-mono font-bold text-sm text-amber-800 bg-amber-50 border border-amber-300 px-1.5 py-0.5 text-center focus:outline-none focus:border-indigo-500">
+                    </div>
+
+                    <!-- Generate Random Data -->
+                    <button onclick="generateRandomData()" class="classic-btn px-3.5 py-2 text-xs font-mono font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border-indigo-300 transition-colors flex items-center gap-2 cursor-pointer">
+                        <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+                        <span>ACAK DATA</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabel Input Proses -->
+            <div class="p-4 sm:p-5">
+                <div class="overflow-x-auto border border-[#cbd5e1]">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-[#e2e8f0] border-b border-[#cbd5e1] text-xs font-mono font-bold text-[#4b5563] uppercase">
+                                <th class="py-2.5 px-4 w-28 border-r border-[#cbd5e1]">ID Proses</th>
+                                <th class="py-2.5 px-4 border-r border-[#cbd5e1]">Tag Warna</th>
+                                <th class="py-2.5 px-4 border-r border-[#cbd5e1]">
+                                    Arrival Time (AT)
+                                    <span class="block text-[10px] font-normal text-[#6b7280] normal-case">Waktu tiba di Ready Queue (ms)</span>
+                                </th>
+                                <th class="py-2.5 px-4 border-r border-[#cbd5e1]">
+                                    Burst Time (BT)
+                                    <span class="block text-[10px] font-normal text-[#6b7280] normal-case">Lama eksekusi CPU (ms)</span>
+                                </th>
+                                <th class="py-2.5 px-4 border-r border-[#cbd5e1]">
+                                    Priority
+                                    <span class="block text-[10px] font-normal text-[#6b7280] normal-case">Angka kecil = Prioritas tinggi</span>
+                                </th>
+                                <th class="py-2.5 px-4 text-center w-20">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="process-table-body" class="divide-y divide-[#cbd5e1] text-sm bg-[#f8fafc]">
+                            <!-- Baris di-generate via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Preset Skenario Cepat & Tombol Eksekusi Utama -->
+                <div class="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-[#cbd5e1]">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-mono font-semibold text-[#4b5563] mr-1">PRESET:</span>
+                        <button onclick="loadPreset('convoy')" class="classic-btn px-2.5 py-1.5 text-xs font-mono bg-[#e2e8f0] hover:bg-[#cbd5e1]/60 text-[#111827] transition-colors cursor-pointer">
+                            Efek Convoy (FCFS Lambat)
+                        </button>
+                        <button onclick="loadPreset('bursty')" class="classic-btn px-2.5 py-1.5 text-xs font-mono bg-[#e2e8f0] hover:bg-[#cbd5e1]/60 text-[#111827] transition-colors cursor-pointer">
+                            Kedatangan Bertahap
+                        </button>
+                        <button onclick="loadPreset('priority')" class="classic-btn px-2.5 py-1.5 text-xs font-mono bg-[#e2e8f0] hover:bg-[#cbd5e1]/60 text-[#111827] transition-colors cursor-pointer">
+                            Konflik Prioritas
+                        </button>
+                    </div>
+
+                    <button onclick="runSimulation()" class="classic-btn px-5 py-2.5 text-xs sm:text-sm font-mono font-bold text-black bg-indigo-600 hover:bg-indigo-700 !text-white border-indigo-800 transition-colors flex items-center justify-center gap-2 cursor-pointer uppercase tracking-wider">
+                        <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                        <span>Jalankan Simulasi</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- BAGIAN 2 & 3: PROSES ANALISIS & OUTPUT VISUALISASI -->
+        <div id="results-section" class="space-y-6">
+
+            <!-- BANNER PEMENANG / ALGORITMA PALING EFISIEN -->
+            <section id="winner-banner" class="bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 border-2 border-emerald-500 text-[#111827] p-5 sm:p-6">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                    <div class="space-y-1.5 max-w-2xl">
+                        <div class="inline-flex items-center gap-2 px-2.5 py-0.5 bg-emerald-100 border border-emerald-400 text-emerald-900 text-xs font-mono font-bold uppercase">
+                            <i data-lucide="award" class="w-3.5 h-3.5 text-emerald-600"></i>
+                            <span>Rekomendasi Algoritma Paling Efisien</span>
+                        </div>
+                        <h2 id="winner-title" class="text-xl sm:text-2xl font-mono font-bold text-emerald-950 tracking-tight">
+                            SRTF (Shortest Remaining Time First)
+                        </h2>
+                        <p id="winner-reason" class="text-[#374151] text-xs sm:text-sm leading-relaxed">
+                            Menganalisis dataset untuk menemukan waktu tunggu dan penyelesaian tercepat...
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 shrink-0">
+                        <div class="bg-white/90 p-3 border border-emerald-300">
+                            <span class="text-[11px] font-mono text-[#4b5563] block uppercase">Avg Waiting Time</span>
+                            <span id="winner-awt" class="text-lg sm:text-xl font-mono font-bold text-emerald-700 mt-0.5 block">0.00 ms</span>
+                        </div>
+                        <div class="bg-white/90 p-3 border border-emerald-300">
+                            <span class="text-[11px] font-mono text-[#4b5563] block uppercase">Avg Turnaround</span>
+                            <span id="winner-atat" class="text-lg sm:text-xl font-mono font-bold text-emerald-700 mt-0.5 block">0.00 ms</span>
+                        </div>
+                        <div class="col-span-2 sm:col-span-1 bg-white/90 p-3 border border-emerald-300">
+                            <span class="text-[11px] font-mono text-[#4b5563] block uppercase">Tipe Algoritma</span>
+                            <span id="winner-type" class="text-sm sm:text-base font-mono font-bold text-sky-700 mt-1 block">Preemptive</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- GRAFIK PERBANDINGAN BAR BERWARNA (OUTPUT UTAMA) -->
+            <section class="classic-panel p-4 sm:p-5 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#cbd5e1] pb-4">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 text-[11px] font-mono font-bold bg-sky-600 text-white uppercase">GRAFIK</span>
+                            <h3 class="text-base sm:text-lg font-bold text-[#111827] uppercase tracking-wide">Perbandingan Efisiensi Bar</h3>
+                        </div>
+                        <p class="text-xs text-[#4b5563] mt-1 font-mono">Semakin pendek bar (nilai lebih kecil), semakin cepat dan efisien algoritma memproses antrean.</p>
+                    </div>
+                    <!-- Legenda Kategori -->
+                    <div class="flex flex-wrap items-center gap-4 text-xs font-mono">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 bg-amber-500 inline-block border border-amber-600"></span>
+                            <span class="text-[#374151]">Non-Preemptive</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 bg-sky-500 inline-block border border-sky-600"></span>
+                            <span class="text-[#374151]">Preemptive</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 bg-emerald-500 inline-block border border-emerald-600"></span>
+                            <span class="text-[#374151]">Paling Efisien</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grid 2 Kolom Grafik Bar -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <!-- Grafik 1: Average Waiting Time (AWT) -->
+                    <div class="bg-[#f1f5f9] p-4 border border-[#cbd5e1]">
+                        <div class="flex items-center justify-between mb-4 pb-2 border-b border-[#cbd5e1]">
+                            <div>
+                                <h4 class="font-mono font-bold text-[#111827] text-sm uppercase">Average Waiting Time (AWT)</h4>
+                                <p class="text-xs text-[#4b5563]">Rata-rata waktu tunggu di Ready Queue (ms)</p>
+                            </div>
+                            <span class="px-2 py-0.5 bg-[#e2e8f0] border border-[#cbd5e1] text-[11px] font-mono text-[#4b5563]">MIN = OPTIMAL</span>
+                        </div>
+                        <div id="awt-bar-chart" class="space-y-3.5">
+                            <!-- Bar dirender dinamis via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Grafik 2: Average Turnaround Time (ATAT) -->
+                    <div class="bg-[#f1f5f9] p-4 border border-[#cbd5e1]">
+                        <div class="flex items-center justify-between mb-4 pb-2 border-b border-[#cbd5e1]">
+                            <div>
+                                <h4 class="font-mono font-bold text-[#111827] text-sm uppercase">Average Turnaround Time (ATAT)</h4>
+                                <p class="text-xs text-[#4b5563]">Rata-rata total waktu tiba hingga selesai (ms)</p>
+                            </div>
+                            <span class="px-2 py-0.5 bg-[#e2e8f0] border border-[#cbd5e1] text-[11px] font-mono text-[#4b5563]">MIN = OPTIMAL</span>
+                        </div>
+                        <div id="atat-bar-chart" class="space-y-3.5">
+                            <!-- Bar dirender dinamis via JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VISUALISASI GANTT CHART BERWARNA UNTUK SEMUA ALGORITMA -->
+            <section class="classic-panel p-4 sm:p-5 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#cbd5e1] pb-4">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-[#111827] uppercase tracking-wide">Visualisasi Gantt Chart Eksekusi CPU</h3>
+                        <p class="text-xs text-[#4b5563] mt-1 font-mono">Urutan alokasi CPU dan context switching tiap algoritma dari waktu ke waktu.</p>
+                    </div>
+                    <!-- Legenda Warna Proses -->
+                    <div id="process-legend" class="flex flex-wrap items-center gap-1.5">
+                        <!-- Diisi otomatis sesuai jumlah proses -->
+                    </div>
+                </div>
+
+                <!-- Container Daftar Gantt Chart -->
+                <div id="gantt-charts-container" class="space-y-4">
+                    <!-- Setiap algoritma dirender di sini -->
+                </div>
+            </section>
+
+            <!-- TABEL RINGKASAN PERBANDINGAN METRIK LENGKAP -->
+            <section class="classic-panel overflow-hidden">
+                <div class="p-4 sm:p-5 bg-[#e2e8f0] border-b border-[#cbd5e1] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-[#111827] uppercase tracking-wide">Tabel Ringkasan Matriks Performa</h3>
+                        <p class="text-xs text-[#4b5563] font-mono">Komparasi kuantitatif seluruh parameter penjadwalan CPU.</p>
+                    </div>
+                    <span class="text-xs font-mono text-indigo-800 bg-indigo-50 border border-indigo-300 px-2.5 py-1">
+                        [KLIK BARIS UNTUK RINCIAN PROSES]
+                    </span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-[#f8fafc] border-b border-[#cbd5e1] text-xs font-mono font-bold text-[#4b5563] uppercase">
+                                <th class="py-3 px-4 border-r border-[#cbd5e1]">Algoritma</th>
+                                <th class="py-3 px-4 border-r border-[#cbd5e1]">Kategori</th>
+                                <th class="py-3 px-4 text-right border-r border-[#cbd5e1]">Avg Waiting</th>
+                                <th class="py-3 px-4 text-right border-r border-[#cbd5e1]">Avg Turnaround</th>
+                                <th class="py-3 px-4 text-right border-r border-[#cbd5e1]">Avg Response</th>
+                                <th class="py-3 px-4 text-center border-r border-[#cbd5e1]">Ctx Switch</th>
+                                <th class="py-3 px-4 text-right border-r border-[#cbd5e1]">CPU Util</th>
+                                <th class="py-3 px-4 text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-table-body" class="divide-y divide-[#cbd5e1] text-sm bg-white">
+                            <!-- Diisi via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Detail Breakdown Per Proses (Expandable / Interactive) -->
+                <div id="process-detail-panel" class="p-4 sm:p-5 bg-[#f1f5f9] border-t-2 border-[#cbd5e1]">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                        <h4 class="font-mono font-bold text-sm text-[#111827] flex items-center gap-2 uppercase">
+                            <i data-lucide="list-checks" class="w-4 h-4 text-indigo-600"></i>
+                            <span>Rincian Waktu Per Proses: <span id="detail-algo-name" class="text-indigo-700">FCFS</span></span>
+                        </h4>
+                        <div id="detail-algo-pills" class="flex flex-wrap gap-1">
+                            <!-- Tombol pilihan algoritma -->
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto border border-[#cbd5e1] bg-white">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-[#e2e8f0] border-b border-[#cbd5e1] text-[#4b5563] font-mono font-bold uppercase text-xs">
+                                    <th class="py-2 px-3 border-r border-[#cbd5e1]">Proses</th>
+                                    <th class="py-2 px-3 text-right border-r border-[#cbd5e1]">Arrival</th>
+                                    <th class="py-2 px-3 text-right border-r border-[#cbd5e1]">Burst</th>
+                                    <th class="py-2 px-3 text-right border-r border-[#cbd5e1]">Priority</th>
+                                    <th class="py-2 px-3 text-right border-r border-[#cbd5e1]">Completion</th>
+                                    <th class="py-2 px-3 text-right border-r border-[#cbd5e1]">Turnaround (TAT)</th>
+                                    <th class="py-2 px-3 text-right border-r border-[#cbd5e1]">Waiting (WT)</th>
+                                    <th class="py-2 px-3 text-right">Response (RT)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="detail-process-tbody" class="divide-y divide-[#cbd5e1] font-mono">
+                                <!-- Detail proses dirender di sini -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 text-center text-xs font-mono text-[#6b7280] border-t border-[#cbd5e1] mt-10">
+        <p>SIMULASI PENJADWALAN CPU SISTEM OPERASI // NON-PREEMPTIVE (FCFS, SJF, PRIORITY) & PREEMPTIVE (SRTF, PRIORITY PREEMPTIVE, ROUND ROBIN)</p>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // Palet warna muted/retro-dark untuk masing-masing proses (P1 s/d P15)
+        const PROCESS_COLORS = [
+            { bg: 'bg-blue-600', hex: '#2563eb', text: 'text-white', border: 'border-blue-700', light: 'bg-blue-50 text-blue-800 border border-blue-300' },
+            { bg: 'bg-emerald-600', hex: '#059669', text: 'text-white', border: 'border-emerald-700', light: 'bg-emerald-50 text-emerald-800 border border-emerald-300' },
+            { bg: 'bg-amber-500', hex: '#f59e0b', text: 'text-slate-950', border: 'border-amber-600', light: 'bg-amber-50 text-amber-800 border border-amber-300' },
+            { bg: 'bg-rose-600', hex: '#e11d48', text: 'text-white', border: 'border-rose-700', light: 'bg-rose-50 text-rose-800 border border-rose-300' },
+            { bg: 'bg-violet-600', hex: '#7c3aed', text: 'text-white', border: 'border-violet-700', light: 'bg-violet-50 text-violet-800 border border-violet-300' },
+            { bg: 'bg-cyan-600', hex: '#0891b2', text: 'text-white', border: 'border-cyan-700', light: 'bg-cyan-50 text-cyan-800 border border-cyan-300' },
+            { bg: 'bg-orange-500', hex: '#f97316', text: 'text-white', border: 'border-orange-600', light: 'bg-orange-50 text-orange-800 border border-orange-300' },
+            { bg: 'bg-teal-600', hex: '#0d9488', text: 'text-white', border: 'border-teal-700', light: 'bg-teal-50 text-teal-800 border border-teal-300' },
+            { bg: 'bg-pink-600', hex: '#db2777', text: 'text-white', border: 'border-pink-700', light: 'bg-pink-50 text-pink-800 border border-pink-300' },
+            { bg: 'bg-indigo-600', hex: '#4f46e5', text: 'text-white', border: 'border-indigo-700', light: 'bg-indigo-50 text-indigo-800 border border-indigo-300' },
+            { bg: 'bg-lime-600', hex: '#65a30d', text: 'text-white', border: 'border-lime-700', light: 'bg-lime-50 text-lime-800 border border-lime-300' },
+            { bg: 'bg-fuchsia-600', hex: '#c026d3', text: 'text-white', border: 'border-fuchsia-700', light: 'bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-300' },
+            { bg: 'bg-sky-600', hex: '#0284c7', text: 'text-white', border: 'border-sky-700', light: 'bg-sky-50 text-sky-800 border border-sky-300' },
+            { bg: 'bg-yellow-500', hex: '#eab308', text: 'text-slate-950', border: 'border-yellow-600', light: 'bg-yellow-50 text-yellow-800 border border-yellow-300' },
+            { bg: 'bg-purple-600', hex: '#9333ea', text: 'text-white', border: 'border-purple-700', light: 'bg-purple-50 text-purple-800 border border-purple-300' }
+        ];
+
+        // State Aplikasi
+        let processes = [
+            { id: 'P1', arrival: 0, burst: 6, priority: 3 },
+            { id: 'P2', arrival: 1, burst: 3, priority: 1 },
+            { id: 'P3', arrival: 2, burst: 8, priority: 4 },
+            { id: 'P4', arrival: 3, burst: 2, priority: 2 },
+            { id: 'P5', arrival: 4, burst: 4, priority: 5 }
+        ];
+
+        let simulationResults = [];
+        let selectedDetailAlgoId = 'FCFS';
+
+        // Inisialisasi saat halaman dimuat
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderInputTable();
+            runSimulation();
+        });
+
+        // Menampilkan notifikasi toast klasik (tanpa alert)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error'
+                ? 'bg-[#f1f5f9] border-[#374151] text-[#111827]'
+                : (type === 'success' ? 'bg-[#e2e8f0] border-[#374151] text-[#111827]' : 'bg-[#e2e8f0] border-[#94a3b8] text-[#111827]');
+            toast.className = `${bgClass} border font-mono text-xs font-medium px-3.5 py-2.5 shadow-md flex items-center gap-2 transition-all duration-200 translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<span>> ${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 200);
+            }, 3000);
+        }
+
+        // Render Tabel Input Proses
+        function renderInputTable() {
+            const tbody = document.getElementById('process-table-body');
+            document.getElementById('process-count-input').value = processes.length;
+            tbody.innerHTML = '';
+
+            processes.forEach((proc, index) => {
+                const color = PROCESS_COLORS[index % PROCESS_COLORS.length];
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-[#e2e8f0]/70 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-4 font-mono font-bold text-[#111827] border-r border-[#cbd5e1]">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 ${color.bg} border border-black/30"></span>
+                            <span>${proc.id}</span>
+                        </div>
+                    </td>
+                    <td class="py-2.5 px-4 border-r border-[#cbd5e1]">
+                        <span class="inline-flex items-center px-2 py-0.5 text-xs font-mono font-semibold ${color.light}">
+                            ${proc.id}_BLK
+                        </span>
+                    </td>
+                    <td class="py-2.5 px-4 border-r border-[#cbd5e1]">
+                        <input type="number" min="0" max="100" value="${proc.arrival}" 
+                            onchange="updateProcessField(${index}, 'arrival', this.value)"
+                            class="w-24 font-mono text-sm text-[#111827] bg-[#f1f5f9] border border-[#94a3b8] px-2.5 py-1 focus:outline-none focus:border-indigo-500">
+                    </td>
+                    <td class="py-2.5 px-4 border-r border-[#cbd5e1]">
+                        <input type="number" min="1" max="100" value="${proc.burst}" 
+                            onchange="updateProcessField(${index}, 'burst', this.value)"
+                            class="w-24 font-mono text-sm text-[#111827] bg-[#f1f5f9] border border-[#94a3b8] px-2.5 py-1 focus:outline-none focus:border-indigo-500">
+                    </td>
+                    <td class="py-2.5 px-4 border-r border-[#cbd5e1]">
+                        <input type="number" min="1" max="20" value="${proc.priority}" 
+                            onchange="updateProcessField(${index}, 'priority', this.value)"
+                            class="w-24 font-mono text-sm text-[#111827] bg-[#f1f5f9] border border-[#94a3b8] px-2.5 py-1 focus:outline-none focus:border-indigo-500">
+                    </td>
+                    <td class="py-2.5 px-4 text-center">
+                        <button onclick="removeProcess(${index})" ${processes.length <= 1 ? 'disabled' : ''} 
+                            class="p-1.5 text-[#4b5563] hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-300 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer" title="Hapus Proses">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        // Update nilai input spesifik
+        function updateProcessField(index, field, value) {
+            let num = parseInt(value, 10);
+            if (isNaN(num)) num = field === 'arrival' ? 0 : 1;
+            if (field === 'arrival' && num < 0) num = 0;
+            if ((field === 'burst' || field === 'priority') && num < 1) num = 1;
+            processes[index][field] = num;
+            renderInputTable();
+        }
+
+        // Tambah / Kurangi jumlah proses
+        function changeProcessCount(delta) {
+            setProcessCount(processes.length + delta);
+        }
+
+        function setProcessCount(newCount) {
+            let count = parseInt(newCount, 10);
+            if (isNaN(count) || count < 1) count = 1;
+            if (count > 15) {
+                count = 15;
+                showToast('Maksimal 15 proses agar visualisasi tetap optimal.', 'info');
+            }
+
+            if (count > processes.length) {
+                for (let i = processes.length; i < count; i++) {
+                    processes.push({
+                        id: `P${i + 1}`,
+                        arrival: i,
+                        burst: Math.floor(Math.random() * 7) + 2,
+                        priority: Math.floor(Math.random() * 5) + 1
+                    });
+                }
+            } else if (count < processes.length) {
+                processes = processes.slice(0, count);
+            }
+            // Re-index ID
+            processes.forEach((p, idx) => p.id = `P${idx + 1}`);
+            renderInputTable();
+        }
+
+        function removeProcess(index) {
+            if (processes.length <= 1) return;
+            processes.splice(index, 1);
+            processes.forEach((p, idx) => p.id = `P${idx + 1}`);
+            renderInputTable();
+        }
+
+        // Generate Data Acak
+        function generateRandomData() {
+            const count = processes.length;
+            processes = [];
+            for (let i = 0; i < count; i++) {
+                processes.push({
+                    id: `P${i + 1}`,
+                    arrival: i === 0 ? 0 : Math.floor(Math.random() * (count + 3)),
+                    burst: Math.floor(Math.random() * 9) + 1,
+                    priority: Math.floor(Math.random() * 6) + 1
+                });
+            }
+            renderInputTable();
+            runSimulation();
+            showToast('Dataset acak baru berhasil dibuat & disimulasikan.', 'success');
+        }
+
+        // Load Skenario Preset
+        function loadPreset(type) {
+            if (type === 'convoy') {
+                processes = [
+                    { id: 'P1', arrival: 0, burst: 12, priority: 3 },
+                    { id: 'P2', arrival: 1, burst: 2, priority: 2 },
+                    { id: 'P3', arrival: 2, burst: 1, priority: 1 },
+                    { id: 'P4', arrival: 3, burst: 2, priority: 4 }
+                ];
+                document.getElementById('time-quantum').value = 2;
+                showToast('Skenario Efek Convoy dimuat: Perhatikan kelemahan FCFS.', 'info');
+            } else if (type === 'bursty') {
+                processes = [
+                    { id: 'P1', arrival: 0, burst: 7, priority: 3 },
+                    { id: 'P2', arrival: 2, burst: 4, priority: 2 },
+                    { id: 'P3', arrival: 4, burst: 1, priority: 1 },
+                    { id: 'P4', arrival: 5, burst: 4, priority: 4 },
+                    { id: 'P5', arrival: 6, burst: 2, priority: 2 }
+                ];
+                document.getElementById('time-quantum').value = 2;
+                showToast('Skenario Kedatangan Bertahap dimuat.', 'info');
+            } else if (type === 'priority') {
+                processes = [
+                    { id: 'P1', arrival: 0, burst: 5, priority: 4 },
+                    { id: 'P2', arrival: 1, burst: 4, priority: 2 },
+                    { id: 'P3', arrival: 2, burst: 6, priority: 1 },
+                    { id: 'P4', arrival: 3, burst: 3, priority: 3 }
+                ];
+                document.getElementById('time-quantum').value = 2;
+                showToast('Skenario Konflik Prioritas dimuat.', 'info');
+            }
+            renderInputTable();
+            runSimulation();
+        }
+
+        function resetToDefault() {
+            processes = [
+                { id: 'P1', arrival: 0, burst: 6, priority: 3 },
+                { id: 'P2', arrival: 1, burst: 3, priority: 1 },
+                { id: 'P3', arrival: 2, burst: 8, priority: 4 },
+                { id: 'P4', arrival: 3, burst: 2, priority: 2 },
+                { id: 'P5', arrival: 4, burst: 4, priority: 5 }
+            ];
+            document.getElementById('time-quantum').value = 2;
+            renderInputTable();
+            runSimulation();
+            showToast('Data dikembalikan ke pengaturan awal.', 'info');
+        }
+
+        // =========================================================================
+        // MESIN ALGORITMA PENJADWALAN CPU (NON-PREEMPTIVE & PREEMPTIVE)
+        // =========================================================================
+
+        function cloneProcesses() {
+            return processes.map((p, index) => ({
+                ...p,
+                colorIndex: index,
+                remaining: p.burst,
+                startTime: -1,
+                completionTime: 0,
+                turnaroundTime: 0,
+                waitingTime: 0,
+                responseTime: 0
+            }));
+        }
+
+        function mergeGanttBlocks(timeline) {
+            if (timeline.length === 0) return [];
+            const merged = [ { ...timeline[0] } ];
+            for (let i = 1; i < timeline.length; i++) {
+                const last = merged[merged.length - 1];
+                const curr = timeline[i];
+                if (last.id === curr.id && last.end === curr.start) {
+                    last.end = curr.end;
+                } else {
+                    merged.push({ ...curr });
+                }
+            }
+            return merged;
+        }
+
+        function computeMetrics(algoId, name, type, shortDesc, procs, rawGantt) {
+            const gantt = mergeGanttBlocks(rawGantt);
+            const n = procs.length;
+            let totalWT = 0, totalTAT = 0, totalRT = 0, totalBurst = 0;
+
+            procs.forEach(p => {
+                p.turnaroundTime = p.completionTime - p.arrival;
+                p.waitingTime = p.turnaroundTime - p.burst;
+                p.responseTime = p.startTime - p.arrival;
+
+                totalWT += p.waitingTime;
+                totalTAT += p.turnaroundTime;
+                totalRT += p.responseTime;
+                totalBurst += p.burst;
+            });
+
+            const totalTime = gantt.length > 0 ? gantt[gantt.length - 1].end : 0;
+            const cpuUtilization = totalTime > 0 ? (totalBurst / totalTime) * 100 : 0;
+
+            const activeBlocks = gantt.filter(b => b.id !== 'IDLE');
+            const contextSwitches = Math.max(0, activeBlocks.length - 1);
+
+            procs.sort((a, b) => a.colorIndex - b.colorIndex);
+
+            return {
+                id: algoId,
+                name,
+                type,
+                shortDesc,
+                awt: totalWT / n,
+                atat: totalTAT / n,
+                art: totalRT / n,
+                cpuUtilization,
+                contextSwitches,
+                totalTime,
+                gantt,
+                processDetails: procs
+            };
+        }
+
+        // 1. FCFS (Non-Preemptive)
+        function simulateFCFS() {
+            const procs = cloneProcesses();
+            procs.sort((a, b) => a.arrival - b.arrival || a.colorIndex - b.colorIndex);
+            let currentTime = 0;
+            const gantt = [];
+
+            procs.forEach(p => {
+                if (currentTime < p.arrival) {
+                    gantt.push({ id: 'IDLE', start: currentTime, end: p.arrival, colorIndex: -1 });
+                    currentTime = p.arrival;
+                }
+                p.startTime = currentTime;
+                gantt.push({ id: p.id, start: currentTime, end: currentTime + p.burst, colorIndex: p.colorIndex });
+                currentTime += p.burst;
+                p.completionTime = currentTime;
+            });
+
+            return computeMetrics('FCFS', 'FCFS (First-Come, First-Served)', 'Non-Preemptive', 'Eksekusi berdasarkan urutan kedatangan paling awal.', procs, gantt);
+        }
+
+        // 2. SJF Non-Preemptive
+        function simulateSJFNonPreemptive() {
+            const procs = cloneProcesses();
+            const n = procs.length;
+            let completed = 0, currentTime = 0;
+            const isCompleted = new Array(n).fill(false);
+            const gantt = [];
+
+            while (completed < n) {
+                let idx = -1;
+                let minBurst = Infinity;
+
+                for (let i = 0; i < n; i++) {
+                    if (!isCompleted[i] && procs[i].arrival <= currentTime) {
+                        if (procs[i].burst < minBurst) {
+                            minBurst = procs[i].burst;
+                            idx = i;
+                        } else if (procs[i].burst === minBurst) {
+                            if (procs[i].arrival < procs[idx].arrival) idx = i;
+                        }
+                    }
+                }
+
+                if (idx !== -1) {
+                    const p = procs[idx];
+                    p.startTime = currentTime;
+                    gantt.push({ id: p.id, start: currentTime, end: currentTime + p.burst, colorIndex: p.colorIndex });
+                    currentTime += p.burst;
+                    p.completionTime = currentTime;
+                    isCompleted[idx] = true;
+                    completed++;
+                } else {
+                    let nextArrival = Infinity;
+                    for (let i = 0; i < n; i++) {
+                        if (!isCompleted[i] && procs[i].arrival < nextArrival) nextArrival = procs[i].arrival;
+                    }
+                    gantt.push({ id: 'IDLE', start: currentTime, end: nextArrival, colorIndex: -1 });
+                    currentTime = nextArrival;
+                }
+            }
+
+            return computeMetrics('SJF_NP', 'SJF (Shortest Job First)', 'Non-Preemptive', 'Memilih proses dengan Burst Time terkecil hingga selesai.', procs, gantt);
+        }
+
+        // 3. Priority Non-Preemptive
+        function simulatePriorityNonPreemptive() {
+            const procs = cloneProcesses();
+            const n = procs.length;
+            let completed = 0, currentTime = 0;
+            const isCompleted = new Array(n).fill(false);
+            const gantt = [];
+
+            while (completed < n) {
+                let idx = -1;
+                let highestPrio = Infinity;
+
+                for (let i = 0; i < n; i++) {
+                    if (!isCompleted[i] && procs[i].arrival <= currentTime) {
+                        if (procs[i].priority < highestPrio) {
+                            highestPrio = procs[i].priority;
+                            idx = i;
+                        } else if (procs[i].priority === highestPrio) {
+                            if (procs[i].arrival < procs[idx].arrival) idx = i;
+                        }
+                    }
+                }
+
+                if (idx !== -1) {
+                    const p = procs[idx];
+                    p.startTime = currentTime;
+                    gantt.push({ id: p.id, start: currentTime, end: currentTime + p.burst, colorIndex: p.colorIndex });
+                    currentTime += p.burst;
+                    p.completionTime = currentTime;
+                    isCompleted[idx] = true;
+                    completed++;
+                } else {
+                    let nextArrival = Infinity;
+                    for (let i = 0; i < n; i++) {
+                        if (!isCompleted[i] && procs[i].arrival < nextArrival) nextArrival = procs[i].arrival;
+                    }
+                    gantt.push({ id: 'IDLE', start: currentTime, end: nextArrival, colorIndex: -1 });
+                    currentTime = nextArrival;
+                }
+            }
+
+            return computeMetrics('PRIO_NP', 'Priority Scheduling', 'Non-Preemptive', 'Mendahulukan proses dengan nilai prioritas tertinggi tanpa interupsi.', procs, gantt);
+        }
+
+        // 4. SRTF (SJF Preemptive)
+        function simulateSRTF() {
+            const procs = cloneProcesses();
+            const n = procs.length;
+            let completed = 0, currentTime = 0;
+            const gantt = [];
+
+            while (completed < n) {
+                let idx = -1;
+                let minRem = Infinity;
+
+                for (let i = 0; i < n; i++) {
+                    if (procs[i].arrival <= currentTime && procs[i].remaining > 0) {
+                        if (procs[i].remaining < minRem) {
+                            minRem = procs[i].remaining;
+                            idx = i;
+                        } else if (procs[i].remaining === minRem) {
+                            if (procs[i].arrival < procs[idx].arrival) idx = i;
+                        }
+                    }
+                }
+
+                if (idx !== -1) {
+                    const p = procs[idx];
+                    if (p.startTime === -1) p.startTime = currentTime;
+                    gantt.push({ id: p.id, start: currentTime, end: currentTime + 1, colorIndex: p.colorIndex });
+                    p.remaining -= 1;
+                    currentTime += 1;
+
+                    if (p.remaining === 0) {
+                        p.completionTime = currentTime;
+                        completed++;
+                    }
+                } else {
+                    gantt.push({ id: 'IDLE', start: currentTime, end: currentTime + 1, colorIndex: -1 });
+                    currentTime += 1;
+                }
+            }
+
+            return computeMetrics('SRTF', 'SRTF (SJF Preemptive)', 'Preemptive', 'Menginterupsi proses jika datang proses baru dengan sisa waktu lebih singkat.', procs, gantt);
+        }
+
+        // 5. Priority Preemptive
+        function simulatePriorityPreemptive() {
+            const procs = cloneProcesses();
+            const n = procs.length;
+            let completed = 0, currentTime = 0;
+            const gantt = [];
+
+            while (completed < n) {
+                let idx = -1;
+                let highestPrio = Infinity;
+
+                for (let i = 0; i < n; i++) {
+                    if (procs[i].arrival <= currentTime && procs[i].remaining > 0) {
+                        if (procs[i].priority < highestPrio) {
+                            highestPrio = procs[i].priority;
+                            idx = i;
+                        } else if (procs[i].priority === highestPrio) {
+                            if (procs[i].arrival < procs[idx].arrival) idx = i;
+                        }
+                    }
+                }
+
+                if (idx !== -1) {
+                    const p = procs[idx];
+                    if (p.startTime === -1) p.startTime = currentTime;
+                    gantt.push({ id: p.id, start: currentTime, end: currentTime + 1, colorIndex: p.colorIndex });
+                    p.remaining -= 1;
+                    currentTime += 1;
+
+                    if (p.remaining === 0) {
+                        p.completionTime = currentTime;
+                        completed++;
+                    }
+                } else {
+                    gantt.push({ id: 'IDLE', start: currentTime, end: currentTime + 1, colorIndex: -1 });
+                    currentTime += 1;
+                }
+            }
+
+            return computeMetrics('PRIO_P', 'Priority Scheduling', 'Preemptive', 'Langsung mengambil alih CPU bila tiba proses dengan prioritas lebih tinggi.', procs, gantt);
+        }
+
+        // 6. Round Robin (Preemptive)
+        function simulateRoundRobin(quantum) {
+            const procs = cloneProcesses();
+            const n = procs.length;
+            const sortedIndices = procs.map((_, i) => i).sort((a, b) => procs[a].arrival - procs[b].arrival || a - b);
+
+            let currentTime = 0;
+            let completed = 0;
+            const queue = [];
+            const inQueue = new Array(n).fill(false);
+            const gantt = [];
+
+            sortedIndices.forEach(idx => {
+                if (procs[idx].arrival <= currentTime && !inQueue[idx]) {
+                    queue.push(idx);
+                    inQueue[idx] = true;
+                }
+            });
+
+            while (completed < n) {
+                if (queue.length === 0) {
+                    let nextArrival = Infinity;
+                    sortedIndices.forEach(idx => {
+                        if (procs[idx].remaining > 0 && procs[idx].arrival < nextArrival) {
+                            nextArrival = procs[idx].arrival;
+                        }
+                    });
+                    gantt.push({ id: 'IDLE', start: currentTime, end: nextArrival, colorIndex: -1 });
+                    currentTime = nextArrival;
+
+                    sortedIndices.forEach(idx => {
+                        if (procs[idx].arrival <= currentTime && procs[idx].remaining > 0 && !inQueue[idx]) {
+                            queue.push(idx);
+                            inQueue[idx] = true;
+                        }
+                    });
+                }
+
+                const idx = queue.shift();
+                const p = procs[idx];
+
+                if (p.startTime === -1) p.startTime = currentTime;
+
+                const execTime = Math.min(quantum, p.remaining);
+                gantt.push({ id: p.id, start: currentTime, end: currentTime + execTime, colorIndex: p.colorIndex });
+                currentTime += execTime;
+                p.remaining -= execTime;
+
+                sortedIndices.forEach(otherIdx => {
+                    if (procs[otherIdx].arrival <= currentTime && procs[otherIdx].remaining > 0 && !inQueue[otherIdx]) {
+                        queue.push(otherIdx);
+                        inQueue[otherIdx] = true;
+                    }
+                });
+
+                if (p.remaining > 0) {
+                    queue.push(idx);
+                } else {
+                    p.completionTime = currentTime;
+                    completed++;
+                }
+            }
+
+            return computeMetrics('RR', `Round Robin (Q=${quantum})`, 'Preemptive', `Membagi waktu CPU secara adil bergantian setiap ${quantum} ms.`, procs, gantt);
+        }
+
+        // =========================================================================
+        // EKSEKUSI SIMULASI & RENDER OUTPUT VISUAL
+        // =========================================================================
+
+        function runSimulation() {
+            let quantum = parseInt(document.getElementById('time-quantum').value, 10);
+            if (isNaN(quantum) || quantum < 1) {
+                quantum = 5;
+                document.getElementById('time-quantum').value = 5;
+            }
+
+            simulationResults = [
+                simulateFCFS(),
+                simulateSJFNonPreemptive(),
+                simulatePriorityNonPreemptive(),
+                simulateSRTF(),
+                simulatePriorityPreemptive(),
+                simulateRoundRobin(quantum)
+            ];
+
+            let bestAlgo = simulationResults[0];
+            simulationResults.forEach(res => {
+                const currentScore = res.awt + res.atat;
+                const bestScore = bestAlgo.awt + bestAlgo.atat;
+                if (currentScore < bestScore - 0.0001) {
+                    bestAlgo = res;
+                } else if (Math.abs(currentScore - bestScore) <= 0.0001) {
+                    if (res.contextSwitches < bestAlgo.contextSwitches) {
+                        bestAlgo = res;
+                    }
+                }
+            });
+
+            renderWinnerBanner(bestAlgo);
+            renderBarCharts(bestAlgo.id);
+            renderGanttCharts(bestAlgo.id);
+            renderSummaryTable(bestAlgo.id);
+            renderProcessDetails(selectedDetailAlgoId);
+        }
+
+        // Render Banner Algoritma Paling Efisien
+        function renderWinnerBanner(best) {
+            document.getElementById('winner-title').textContent = `${best.name} — ${best.type}`;
+            document.getElementById('winner-awt').textContent = `${best.awt.toFixed(2)} ms`;
+            document.getElementById('winner-atat').textContent = `${best.atat.toFixed(2)} ms`;
+            document.getElementById('winner-type').textContent = best.type;
+
+            let explanation = '';
+            if (best.id === 'SRTF') {
+                explanation = `Pada dataset ini, SRTF (Preemptive) unggul karena mampu menginterupsi proses panjang ketika proses berdurasi singkat tiba, sehingga menekan waktu tunggu rata-rata menjadi hanya ${best.awt.toFixed(2)} ms.`;
+            } else if (best.id === 'SJF_NP') {
+                explanation = `SJF (Non-Preemptive) menjadi yang paling efisien dengan mengeksekusi pekerjaan terpendek terlebih dahulu tanpa menimbulkan overhead perpindahan konteks berlebih (${best.contextSwitches}x context switch).`;
+            } else if (best.id === 'FCFS') {
+                explanation = `FCFS mencapai efisiensi optimal karena urutan kedatangan proses sudah selaras dengan durasi eksekusinya, sehingga tidak memerlukan interupsi tambahan.`;
+            } else if (best.id === 'PRIO_P' || best.id === 'PRIO_NP') {
+                explanation = `${best.name} (${best.type}) memberikan performa terbaik karena proses berprioritas tinggi memiliki waktu eksekusi yang optimal untuk segera diselesaikan.`;
+            } else {
+                explanation = `Round Robin (Q=${document.getElementById('time-quantum').value}) memberikan keseimbangan waktu tunggu dan respons terbaik untuk distribusi burst time pada dataset ini.`;
+            }
+            document.getElementById('winner-reason').textContent = explanation;
+        }
+
+        // Render Grafik Perbandingan Bar Berwarna (AWT & ATAT)
+        function renderBarCharts(bestId) {
+            const awtContainer = document.getElementById('awt-bar-chart');
+            const atatContainer = document.getElementById('atat-bar-chart');
+
+            const maxAWT = Math.max(...simulationResults.map(r => r.awt), 1);
+            const maxATAT = Math.max(...simulationResults.map(r => r.atat), 1);
+
+            awtContainer.innerHTML = '';
+            atatContainer.innerHTML = '';
+
+            simulationResults.forEach(res => {
+                const isBest = res.id === bestId;
+                const isPreemptive = res.type === 'Preemptive';
+
+                let barColor = isPreemptive
+                    ? 'bg-sky-500 border-sky-600'
+                    : 'bg-amber-500 border-amber-600';
+                let badgeStyle = isPreemptive
+                    ? 'bg-[#f1f5f9] text-[#1f2937] border-[#94a3b8]'
+                    : 'bg-[#e2e8f0] text-[#1f2937] border-[#94a3b8]';
+
+                if (isBest) {
+                    barColor = 'bg-emerald-500 border-emerald-600';
+                }
+
+                const awtPct = Math.max(4, (res.awt / maxAWT) * 100);
+                const atatPct = Math.max(4, (res.atat / maxATAT) * 100);
+
+                // Bar Item untuk AWT
+                awtContainer.innerHTML += `
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs font-mono">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-bold text-[#111827]">${res.name}</span>
+                                <span class="text-[10px] px-1.5 py-0.5 border ${badgeStyle}">${res.type}</span>
+                                ${isBest ? '<span class="text-[10px] font-bold px-1.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-400">[OPTIMAL]</span>' : ''}
+                            </div>
+                            <span class="font-bold ${isBest ? 'text-emerald-700' : 'text-slate-700'}">${res.awt.toFixed(2)} ms</span>
+                        </div>
+                        <div class="w-full h-4 bg-white border border-[#cbd5e1] p-0.5">
+                            <div class="h-full border-r ${barColor} bar-animate" style="width: ${awtPct}%"></div>
+                        </div>
+                    </div>
+                `;
+
+                // Bar Item untuk ATAT
+                atatContainer.innerHTML += `
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs font-mono">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-bold text-[#111827]">${res.name}</span>
+                                <span class="text-[10px] px-1.5 py-0.5 border ${badgeStyle}">${res.type}</span>
+                                ${isBest ? '<span class="text-[10px] font-bold px-1.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-400">[OPTIMAL]</span>' : ''}
+                            </div>
+                            <span class="font-bold ${isBest ? 'text-emerald-700' : 'text-slate-700'}">${res.atat.toFixed(2)} ms</span>
+                        </div>
+                        <div class="w-full h-4 bg-white border border-[#cbd5e1] p-0.5">
+                            <div class="h-full border-r ${barColor} bar-animate" style="width: ${atatPct}%"></div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // Render Gantt Chart Interaktif Berwarna untuk setiap Algoritma
+        function renderGanttCharts(bestId) {
+            const legendContainer = document.getElementById('process-legend');
+            legendContainer.innerHTML = processes.map((p, idx) => {
+                const color = PROCESS_COLORS[idx % PROCESS_COLORS.length];
+                return `
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-mono font-bold bg-[#f1f5f9] text-[#111827] border border-[#cbd5e1]">
+                        <span class="w-2.5 h-2.5 ${color.bg} border border-black/30"></span>
+                        ${p.id}
+                    </span>
+                `;
+            }).join('') + `
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-mono bg-[#f1f5f9] text-[#6b7280] border border-dashed border-[#94a3b8]">
+                    IDLE
+                </span>
+            `;
+
+            const container = document.getElementById('gantt-charts-container');
+            container.innerHTML = '';
+
+            simulationResults.forEach(res => {
+                const isBest = res.id === bestId;
+                const totalDuration = res.totalTime || 1;
+
+                const blocksHtml = res.gantt.map(block => {
+                    const duration = block.end - block.start;
+                    const widthPct = (duration / totalDuration) * 100;
+                    const isIdle = block.id === 'IDLE';
+                    const color = !isIdle ? PROCESS_COLORS[block.colorIndex % PROCESS_COLORS.length] : null;
+
+                    const blockClasses = isIdle
+                        ? 'bg-[#f1f5f9] text-[#6b7280] border-r border-dashed border-[#94a3b8]'
+                        : `${color.bg} ${color.text} border-r border-white/60 hover:brightness-110`;
+
+                    return `
+                        <div style="width: ${widthPct}%; min-width: 26px;" 
+                             class="gantt-block relative h-11 flex flex-col items-center justify-center transition-all cursor-pointer select-none ${blockClasses}">
+                            <span class="font-mono font-bold text-xs leading-none">${block.id}</span>
+                            <span class="font-mono text-[10px] opacity-85 mt-0.5">${duration}ms</span>
+                            
+                            <!-- Tooltip saat hover -->
+                            <div class="gantt-tooltip opacity-0 invisible transition-opacity duration-100 absolute -top-9 left-1/2 -translate-x-1/2 bg-[#111827] border border-[#374151] text-[#f9fafb] text-[11px] font-mono px-2 py-0.5 whitespace-nowrap z-20 pointer-events-none">
+                                ${block.id}: ${block.start}ms -> ${block.end}ms (${duration}ms)
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                const timelineHtml = res.gantt.map((block, i) => {
+                    const duration = block.end - block.start;
+                    const widthPct = (duration / totalDuration) * 100;
+                    return `
+                        <div style="width: ${widthPct}%; min-width: 26px;" class="relative h-4 font-mono text-[10px] text-[#4b5563]">
+                            <span class="absolute left-0 -translate-x-1/2">${block.start}</span>
+                            ${i === res.gantt.length - 1 ? `<span class="absolute right-0 translate-x-1/2 font-bold text-[#111827]">${block.end}</span>` : ''}
+                        </div>
+                    `;
+                }).join('');
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 border ${isBest ? 'border-[#374151] bg-[#f1f5f9]' : 'border-[#cbd5e1] bg-[#f8fafc]'}`;
+                card.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono font-bold text-xs sm:text-sm text-[#111827]">${res.name}</span>
+                            <span class="text-[10px] font-mono px-1.5 py-0.5 border ${res.type === 'Preemptive' ? 'bg-[#f1f5f9] text-[#1f2937] border-[#94a3b8]' : 'bg-[#e2e8f0] text-[#1f2937] border-[#94a3b8]'}">
+                                ${res.type}
+                            </span>
+                            ${isBest ? '<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 bg-emerald-600 text-white">TERBAIK</span>' : ''}
+                        </div>
+                        <div class="flex items-center gap-3 text-xs font-mono text-[#4b5563]">
+                            <span>AWT: <strong class="text-[#111827]">${res.awt.toFixed(2)}ms</strong></span>
+                            <span>ATAT: <strong class="text-[#111827]">${res.atat.toFixed(2)}ms</strong></span>
+                            <span>SW: <strong class="text-[#111827]">${res.contextSwitches}x</strong></span>
+                        </div>
+                    </div>
+                    
+                    <div class="overflow-x-auto pb-1">
+                        <div class="min-w-full">
+                            <div class="flex w-full border border-[#94a3b8] bg-[#f1f5f9]">
+                                ${blocksHtml}
+                            </div>
+                            <div class="flex w-full px-1 mt-1">
+                                ${timelineHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Render Tabel Ringkasan Metrik
+        function renderSummaryTable(bestId) {
+            const tbody = document.getElementById('summary-table-body');
+            tbody.innerHTML = '';
+
+            simulationResults.forEach(res => {
+                const isBest = res.id === bestId;
+                const tr = document.createElement('tr');
+                tr.onclick = () => renderProcessDetails(res.id);
+                tr.className = `cursor-pointer transition-colors ${isBest ? 'bg-[#e2e8f0] hover:bg-[#e2e8f0]' : 'hover:bg-[#e2e8f0]'}`;
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-bold text-[#111827] border-r border-[#cbd5e1]">
+                        <div class="flex items-center gap-2 font-mono text-xs sm:text-sm">
+                            <span>${res.name}</span>
+                        </div>
+                        <span class="block text-xs font-normal text-[#4b5563] mt-0.5">${res.shortDesc}</span>
+                    </td>
+                    <td class="py-3 px-4 border-r border-[#cbd5e1]">
+                        <span class="inline-flex items-center px-2 py-0.5 text-xs font-mono border ${res.type === 'Preemptive' ? 'bg-[#f1f5f9] text-[#1f2937] border-[#94a3b8]' : 'bg-[#e2e8f0] text-[#1f2937] border-[#94a3b8]'}">
+                            ${res.type}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-right font-mono font-bold border-r border-[#cbd5e1] ${isBest ? 'text-[#1f2937]' : 'text-[#111827]'}">
+                        ${res.awt.toFixed(2)} ms
+                    </td>
+                    <td class="py-3 px-4 text-right font-mono font-bold border-r border-[#cbd5e1] ${isBest ? 'text-[#1f2937]' : 'text-[#111827]'}">
+                        ${res.atat.toFixed(2)} ms
+                    </td>
+                    <td class="py-3 px-4 text-right font-mono text-[#374151] border-r border-[#cbd5e1]">
+                        ${res.art.toFixed(2)} ms
+                    </td>
+                    <td class="py-3 px-4 text-center font-mono text-[#374151] border-r border-[#cbd5e1]">
+                        ${res.contextSwitches}x
+                    </td>
+                    <td class="py-3 px-4 text-right font-mono font-semibold text-[#374151] border-r border-[#cbd5e1]">
+                        ${res.cpuUtilization.toFixed(1)}%
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        ${isBest
+                            ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono font-bold bg-emerald-600 text-white">OPTIMAL</span>'
+                            : '<span class="inline-flex items-center px-2 py-0.5 text-xs font-mono bg-slate-100 text-slate-600 border border-slate-300">ALT</span>'
+                        }
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Render Detail Per Proses untuk Algoritma Terpilih
+        function renderProcessDetails(algoId) {
+            selectedDetailAlgoId = algoId;
+            const selected = simulationResults.find(r => r.id === algoId) || simulationResults[0];
+            document.getElementById('detail-algo-name').textContent = `${selected.name} (${selected.type})`;
+
+            const pillsContainer = document.getElementById('detail-algo-pills');
+            pillsContainer.innerHTML = simulationResults.map(r => `
+                <button onclick="renderProcessDetails('${r.id}')" 
+                    class="classic-btn px-2 py-1 text-xs font-mono font-semibold transition-colors cursor-pointer ${r.id === selected.id ? 'bg-indigo-600 text-white border-indigo-800' : 'bg-[#e2e8f0] text-[#374151] hover:bg-[#cbd5e1]/60'}">
+                    ${r.id.replace('_NP', ' (NP)').replace('_P', ' (P)')}
+                </button>
+            `).join('');
+
+            const tbody = document.getElementById('detail-process-tbody');
+            tbody.innerHTML = selected.processDetails.map(p => {
+                const color = PROCESS_COLORS[p.colorIndex % PROCESS_COLORS.length];
+                return `
+                    <tr class="hover:bg-[#e2e8f0]/70">
+                        <td class="py-2 px-3 font-bold text-[#111827] flex items-center gap-2 border-r border-[#cbd5e1]">
+                            <span class="w-2.5 h-2.5 ${color.bg} border border-black/30"></span>
+                            ${p.id}
+                        </td>
+                        <td class="py-2 px-3 text-right text-[#374151] border-r border-[#cbd5e1]">${p.arrival} ms</td>
+                        <td class="py-2 px-3 text-right text-[#374151] border-r border-[#cbd5e1]">${p.burst} ms</td>
+                        <td class="py-2 px-3 text-right text-[#374151] border-r border-[#cbd5e1]">${p.priority}</td>
+                        <td class="py-2 px-3 text-right font-semibold text-[#111827] border-r border-[#cbd5e1]">${p.completionTime} ms</td>
+                        <td class="py-2 px-3 text-right font-semibold text-indigo-700 border-r border-[#cbd5e1]">${p.turnaroundTime} ms</td>
+                        <td class="py-2 px-3 text-right font-semibold text-amber-700 border-r border-[#cbd5e1]">${p.waitingTime} ms</td>
+                        <td class="py-2 px-3 text-right text-[#374151]">${p.responseTime} ms</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
